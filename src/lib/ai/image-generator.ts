@@ -568,6 +568,12 @@ export async function submitGridImageRequest(params: {
     return { imageUrl: result.imageUrl, taskId: result.taskId };
   }
 
+  if (apiFormat === 'grsai_image') {
+    // Grsai API 原生端点
+    const result = await submitViaGrasiImages({ prompt, aspectRatio, negativePrompt: undefined }, model, apiKey, normalizedBase, aspectRatio)
+    return { imageUrl: result.imageUrl, taskId: result.taskId };
+  }
+
   // 标准 images/generations 端点
   const endpoint = buildEndpoint(normalizedBase, 'images/generations');
   const requestBody: Record<string, unknown> = {
@@ -766,4 +772,70 @@ export async function imageUrlToBase64(url: string): Promise<string> {
     console.warn('[ImageGenerator] Proxy fetch also failed:', error);
     throw error;
   }
+}
+
+/**
+ * Grasi API 原生端点生成
+ * 提交到 /v1/images/generations
+ * 轮询到 /kling/v1/images/{path}/{task_id}
+ */
+async function submitViaGrasiImages(
+    params: { prompt: string; aspectRatio?: string; negativePrompt?: string },
+    model: string,
+    apiKey: string,
+    baseUrl: string,
+    aspectRatio: string,
+): Promise<ImageGenerationResult> {
+  const rootBase = baseUrl.replace(/\/v\d+$/, '');
+  const nativePath = '/v1/images/generations';
+
+  const body: Record<string, any> = { prompt: params.prompt, model };
+  if (aspectRatio) body.aspect_ratio = aspectRatio;
+  if (params.negativePrompt) body.negative_prompt = params.negativePrompt;
+
+  console.log('[ImageGenerator] Kling image →', nativePath, { model });
+
+  const response = await fetch(`${rootBase}/${nativePath}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Kling image API 错误: ${response.status} ${errText}`);
+  }
+
+  const data = await response.json();
+
+  // 直接返回图片
+  const directUrl = data.data?.[0]?.url;
+  if (directUrl) return { imageUrl: directUrl };
+
+  // 异步任务：轮询
+  const taskId = data.data?.task_id;
+  if (!taskId) throw new Error('Kling image 返回空任务 ID');
+
+  const pollUrl = `${rootBase}/${nativePath}/${taskId}`;
+  const pollInterval = 2000;
+  const maxAttempts = 60;
+
+  for (let i = 0; i < maxAttempts; i++) {
+    await new Promise(r => setTimeout(r, pollInterval));
+    const pollResp = await fetch(pollUrl, {
+      headers: { 'Authorization': `Bearer ${apiKey}` },
+    });
+    if (!pollResp.ok) continue;
+    const pollData = await pollResp.json();
+    const status = String(pollData.data?.task_status || '').toLowerCase();
+    if (status === 'succeed' || status === 'success' || status === 'completed') {
+      const imageUrl = pollData.data?.task_result?.images?.[0]?.url;
+      if (!imageUrl) throw new Error('Kling image 成功但无图片 URL');
+      return { imageUrl, taskId: String(taskId) };
+    }
+    if (status === 'failed' || status === 'error') {
+      throw new Error(pollData.data?.task_status_msg || 'Kling image 生成失败');
+    }
+  }
+  throw new Error('Kling image 生成超时');
 }

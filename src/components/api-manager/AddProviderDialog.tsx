@@ -76,6 +76,16 @@ const PLATFORM_PRESETS: Array<{
     models: ["2009613632530812930"],
   },
   {
+    platform: "grsai",
+    name: "Grsai API",
+    baseUrl: "https://grsai.dakka.com.cn",
+    description: "主流 AI 大模型 API 聚合平台",
+    services: ["对话", "图片生成", "视频生成", "图片理解"],
+    models: [
+      "nano-banana-fast"
+    ]
+  },
+  {
     platform: "custom",
     name: "自定义",
     baseUrl: "",

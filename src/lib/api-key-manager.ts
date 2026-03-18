@@ -36,6 +36,7 @@ export interface IProvider {
  * 核心供应商：
  * 1. 魔因API (memefast) - 全功能 AI 中转（推荐），支持文本/图片/视频/识图
  * 2. RunningHub - 视角切换/多角度生成
+ * 3. Grsai API - 全功能 AI 中转，支持文本/图片/视频/识图
  */
 export const DEFAULT_PROVIDERS: Omit<IProvider, 'id' | 'apiKey'>[] = [
   {
@@ -65,6 +66,13 @@ export const DEFAULT_PROVIDERS: Omit<IProvider, 'id' | 'apiKey'>[] = [
     model: ['2009613632530812930'],
     capabilities: ['image_generation', 'vision'],
   },
+  {
+    platform: 'grsai',
+    name: 'Grsai API',
+    baseUrl: 'https://grsai.dakka.com.cn',
+    model: ['nano-banana-fast'],
+    capabilities: ['text', 'vision', 'image_generation', 'video_generation'],
+  }
 ];
 
 // ==================== Model Classification ====================
@@ -90,7 +98,7 @@ export function classifyModelByName(modelName: string): ModelCapability[] {
   const imageGenPatterns = [
     'dall-e', 'dalle', 'flux', 'midjourney', 'imagen', 'cogview',
     'gpt-image', 'ideogram', 'sd3', 'stable-diffusion', 'sdxl',
-    'playground', 'recraft', 'kolors',
+    'playground', 'recraft', 'kolors', 'nano-banana-fast'
   ];
   if (imageGenPatterns.some(p => name.includes(p))) return ['image_generation'];
   // "xxx-image-preview" 类（如 gemini-3-pro-image-preview）
@@ -123,6 +131,7 @@ export type ModelApiFormat =
   | 'openai_images'      // /v1/images/generations （标准图片生成）
   | 'openai_video'       // /v1/videos/generations （标准视频生成）
   | 'kling_image'        // /kling/v1/images/generations 或 /kling/v1/images/omni-image
+  | 'grsai_image'        // /v1/draw/nano-banana
   | 'unsupported';       // 不支持的端点格式
 
 // MemeFast supported_endpoint_types 值 → 我们的图片 API 格式
