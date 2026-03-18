@@ -570,7 +570,7 @@ export async function submitGridImageRequest(params: {
 
   if (apiFormat === 'grsai_image') {
     // Grsai API 原生端点
-    const result = await submitViaGrasiImages({ prompt, aspectRatio, negativePrompt: undefined }, model, apiKey, normalizedBase, aspectRatio)
+    const result = await submitViaGrsaiImages({ prompt, aspectRatio, negativePrompt: undefined }, model, apiKey, normalizedBase, aspectRatio)
     return { imageUrl: result.imageUrl, taskId: result.taskId };
   }
 
@@ -775,11 +775,11 @@ export async function imageUrlToBase64(url: string): Promise<string> {
 }
 
 /**
- * Grasi API 原生端点生成
+ * Grsai API 原生端点生成
  * 提交到 /v1/images/generations
  * 轮询到 /kling/v1/images/{path}/{task_id}
  */
-async function submitViaGrasiImages(
+async function submitViaGrsaiImages(
     params: { prompt: string; aspectRatio?: string; negativePrompt?: string },
     model: string,
     apiKey: string,
@@ -787,7 +787,7 @@ async function submitViaGrasiImages(
     aspectRatio: string,
 ): Promise<ImageGenerationResult> {
   const rootBase = baseUrl.replace(/\/v\d+$/, '');
-  const nativePath = '/v1/images/generations';
+  const nativePath = '/v1/draw/nano-banana';
 
   const body: Record<string, any> = { prompt: params.prompt, model };
   if (aspectRatio) body.aspect_ratio = aspectRatio;

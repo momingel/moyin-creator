@@ -156,7 +156,7 @@ function resolveFreedomFeatureConfig(
   return { config: null, source: feature };
 }
 
-type FreedomImageRoute = 'midjourney' | 'ideogram' | 'kling_image' | 'openai_chat' | 'openai_images' | 'replicate';
+type FreedomImageRoute = 'midjourney' | 'ideogram' | 'kling_image' | 'openai_chat' | 'openai_images' | 'replicate' | 'grsai_image';
 
 function detectFreedomImageRoute(model: string, endpointTypes?: string[]): FreedomImageRoute {
   const lower = model.toLowerCase();
@@ -172,6 +172,10 @@ function detectFreedomImageRoute(model: string, endpointTypes?: string[]): Freed
   // Kling image: 模型名检测 + 端点元数据检测
   if (/^kling-(image|omni-image)/i.test(model) || hasExactEndpoint('kling生图') || hasExactEndpoint('omni-image') || hasExactEndpoint('文生图')) {
     return 'kling_image';
+  }
+  // Grsai image: 模型名检测
+  if (model === 'nano-banana-fast') {
+    return 'grsai_image';
   }
 
   // Replicate: endpoint type uses '{org}/{model}异步' pattern (contains '/' before '异步')
@@ -298,6 +302,9 @@ async function _generateFreedomImageInner(
   }
   if (route === 'replicate') {
     return await generateViaReplicateImageEndpoint(params, model, apiKey, normalizedBase);
+  }
+  if (route === 'grsai_image') {
+    return await generateViaGrsaiImagesEndpoint(params, model, apiKey, normalizedBase);
   }
   return await generateViaImagesEndpoint(params, model, apiKey, normalizedBase);
 }
@@ -493,6 +500,90 @@ async function generateViaKlingImagesEndpoint(
       apiKey,
       IMAGE_POLL_INTERVAL,
       IMAGE_POLL_MAX_ATTEMPTS,
+    );
+  }
+
+  if (!imageUrl) {
+    return generateViaImagesEndpoint(params, model, apiKey, baseUrl);
+  }
+
+  const mediaId = saveToMediaLibrary(imageUrl, params.prompt, 'ai-image');
+  return { url: imageUrl, taskId: data.task_id, mediaId };
+}
+
+/**
+ * 通过 Grsai API 原生的 /v1/draw/nano-banana 端点生成图像
+ * 如果本地端点失败，会退回到标准的 /v1/images/generations
+ */
+async function generateViaGrsaiImagesEndpoint(
+    params: FreedomImageParams,
+    model: string,
+    apiKey: string,
+    baseUrl: string,
+): Promise<GenerationResult> {
+  const rootBase = getRootBaseUrl(baseUrl);
+  const nativePath = model === 'kling-omni-image'
+      ? 'kling/v1/images/omni-image'
+      : 'kling/v1/images/generations';
+
+  // TODO: 处理Grsai API 的流式传输
+  const body: Record<string, any> = { prompt: params.prompt, model };
+  if (params.aspectRatio) body.aspect_ratio = params.aspectRatio;
+  if (params.negativePrompt) body.negative_prompt = params.negativePrompt;
+  if (params.extraParams) Object.assign(body, params.extraParams);
+
+  let response: Response;
+
+  try {
+    response = await fetch(`${rootBase}/v1/draw/nano-banana`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+      return generateViaImagesEndpoint(params, model, apiKey, baseUrl);
+    }
+
+    // 获取可读流
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let done = false;
+
+    while (!done) {
+      // 读取流的下一块数据
+      const { value, done: doneReading } = await reader.read();
+      done = doneReading;
+
+      // 将 Uint8Array 转换为字符串
+      const chunkValue = decoder.decode(value, { stream: !done });
+
+      // 在这里处理每一块数据（例如更新 UI）
+      console.log("收到数据块:", chunkValue);
+
+      // 如果是 SSE (Server-Sent Events)，通常需要按行解析数据
+      // parseSSEChunk(chunkValue);
+    }
+
+  } catch (error) {
+    console.error("流式传输失败，尝试降级方案:", error);
+    return generateViaImagesEndpoint(params, model, apiKey, baseUrl);
+  }
+
+  console.log('[ImageGenerator] Grsai image →', response.status, response)
+
+  const data = await response.json();
+  let imageUrl = extractImageUrl(data);
+
+  if (!imageUrl && data.task_id) {
+    imageUrl = await pollForResult(
+        `${rootBase}/${nativePath}/${data.task_id}`,
+        apiKey,
+        IMAGE_POLL_INTERVAL,
+        IMAGE_POLL_MAX_ATTEMPTS,
     );
   }
 

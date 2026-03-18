@@ -190,6 +190,10 @@ const IDEOGRAM_IMAGE_VARIANTS = [
   'ideogram_generate_V_3_TURBO',
 ];
 
+const GRSAI_IMAGE_VARIANTS = [
+    'nano-banana-fast'
+]
+
 const VIDEO_FAMILY_VARIANTS: Record<string, string[]> = {
   // Kling
   'kling-video': KLING_VIDEO_VARIANTS,
@@ -315,6 +319,8 @@ const IMAGE_FAMILY_VARIANTS: Record<string, string[]> = {
   'ideogram_generate_V_3_DEFAULT': IDEOGRAM_IMAGE_VARIANTS,
   'ideogram_generate_V_3_QUALITY': IDEOGRAM_IMAGE_VARIANTS,
   'ideogram_generate_V_3_TURBO': IDEOGRAM_IMAGE_VARIANTS,
+  // Grsai API
+  'nano-banana-fast': GRSAI_IMAGE_VARIANTS,
 };
 
 function expandBoundModel(type: 'image' | 'video', model: string): string[] {

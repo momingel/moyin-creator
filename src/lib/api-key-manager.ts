@@ -143,6 +143,7 @@ const IMAGE_ENDPOINT_MAP: Record<string, ModelApiFormat> = {
   'kling生图': 'kling_image',         // kling 原生图片生成
   'omni-image': 'kling_image',       // kling-omni-image
   '文生图': 'kling_image',            // kling 文生图
+  'grsai_image': 'grsai_image'       // Grsai 原生图片生成
 };
 
 // MemeFast supported_endpoint_types 值 → 我们的视频 API 格式能力分类
@@ -199,6 +200,10 @@ export function resolveImageApiFormat(endpointTypes: string[] | undefined, model
     // Kling 原生图片端点
     for (const t of endpointTypes) {
       if (IMAGE_ENDPOINT_MAP[t] === 'kling_image') return 'kling_image';
+    }
+    // Grsai 原生图片端点
+    for (const t of endpointTypes) {
+      if (IMAGE_ENDPOINT_MAP[t] === 'grsai_image') return 'grsai_image';
     }
     return 'unsupported';
   }
